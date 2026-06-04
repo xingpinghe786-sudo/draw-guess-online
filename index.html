@@ -1,0 +1,520 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>你画我猜 - 联机版</title>
+  <style>
+    :root {
+      --bg:#0b1120; --panel:#121b2e; --panel2:#17223a; --line:rgba(255,255,255,.08);
+      --text:#e8f0ff; --muted:#90a3c4; --accent:#38bdf8; --good:#22c55e; --bad:#fb7185; --warn:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;background:radial-gradient(circle at top left,rgba(56,189,248,.15),transparent 28%),linear-gradient(160deg,#020617 0%,#0b1120 55%,#111827 100%);color:var(--text);min-height:100vh}
+    .wrap{max-width:1400px;margin:0 auto;padding:16px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;border:1px solid var(--line);background:rgba(8,15,31,.75);border-radius:20px;backdrop-filter:blur(10px)}
+    h1{margin:0;font-size:28px}
+    .sub{color:var(--muted);font-size:13px}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px}
+    .grid{display:grid;grid-template-columns:1.4fr .9fr;gap:16px;margin-top:16px}
+    .panel{background:rgba(18,27,46,.92);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 60px rgba(0,0,0,.32);overflow:hidden}
+    .panel .hd{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.02)}
+    .panel .bd{padding:16px}
+    .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .field{display:grid;gap:6px;min-width:140px}
+    label{font-size:12px;color:var(--muted)}
+    input,textarea,button{font:inherit}
+    input,textarea{width:100%;background:#0c1528;color:var(--text);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;outline:none}
+    textarea{min-height:120px;resize:vertical;line-height:1.6}
+    input:focus,textarea:focus{border-color:rgba(56,189,248,.75);box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+    .btn{border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(56,189,248,.16),rgba(56,189,248,.08));color:var(--text);padding:11px 14px;border-radius:14px;cursor:pointer;transition:.15s transform,.15s border-color}
+    .btn:hover{transform:translateY(-1px);border-color:rgba(56,189,248,.45)}
+    .btn.primary{background:linear-gradient(180deg,rgba(249,115,22,.95),rgba(234,88,12,.92));border-color:rgba(249,115,22,.5)}
+    .btn.good{background:linear-gradient(180deg,rgba(34,197,94,.95),rgba(22,163,74,.9));border-color:rgba(34,197,94,.45)}
+    .btn.bad{background:linear-gradient(180deg,rgba(244,63,94,.95),rgba(190,18,60,.88));border-color:rgba(244,63,94,.42)}
+    .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .stat{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+    .stat span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    .stat b{font-size:22px}
+    .wordBox{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+    .word{font-size:clamp(24px,4vw,40px);font-weight:800;letter-spacing:.12em}
+    .hiddenWord{filter:blur(10px);opacity:.6;user-select:none}
+    .boardWrap{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#fff}
+    canvas{display:block;width:100%;height:min(58vh,560px);touch-action:none;background:#fff;cursor:crosshair}
+    .boardTip{position:absolute;left:12px;bottom:12px;background:rgba(8,15,31,.78);color:#fff;padding:8px 12px;border-radius:999px;font-size:12px}
+    .msg{min-height:24px;color:var(--muted);font-size:14px}
+    .msg.good{color:var(--good)} .msg.bad{color:var(--bad)} .msg.warn{color:var(--warn)}
+    .list{display:grid;gap:10px}
+    .player{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+    .player .name{font-weight:700}
+    .player .tag{font-size:12px;color:var(--muted)}
+    .owner{color:#7dd3fc}.drawer{color:#86efac}
+    .small{font-size:12px;color:var(--muted)}
+    .sep{height:1px;background:var(--line);margin:14px 0}
+    .hide{display:none!important}
+    @media (max-width: 980px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width: 640px){.stats{grid-template-columns:1fr}.row{flex-direction:column;align-items:stretch}.btn{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>你画我猜 联机版</h1>
+        <div class="sub">房主创建房间，其他人输入房间号和密码加入；每轮自动轮换画图者。</div>
+      </div>
+      <div class="row">
+        <div class="badge">连接：<b id="connState">未连接</b></div>
+        <div class="badge">身份：<b id="roleState">未进入</b></div>
+        <div class="badge">房间：<b id="roomState">--</b></div>
+      </div>
+    </header>
+
+    <section id="lobby" class="panel" style="margin-top:16px">
+      <div class="hd">
+        <b>创建 / 加入房间</b>
+        <span class="small">房主可管理房间号、密码和房间设置</span>
+      </div>
+      <div class="bd">
+        <div class="row">
+          <div class="field" style="flex:1;min-width:180px"><label>昵称</label><input id="nameInput" placeholder="例如：小明"></div>
+          <div class="field" style="width:180px"><label>房间号</label><input id="codeInput" placeholder="例如：A1001"></div>
+          <div class="field" style="width:180px"><label>密码</label><input id="passwordInput" placeholder="加入时也要输入"></div>
+          <div class="field" style="width:140px"><label>总轮数（5-10）</label><input id="roundsInput" type="number" min="5" max="10" value="5"></div>
+          <div class="field" style="width:140px"><label>每轮秒数</label><input id="secondsInput" type="number" min="20" max="180" value="60"></div>
+        </div>
+        <div class="sep"></div>
+        <div class="row">
+          <button class="btn primary" id="createBtn">我来当房主 / 创建房间</button>
+          <button class="btn good" id="joinBtn">加入房间</button>
+        </div>
+        <div class="sep"></div>
+        <div class="field">
+          <label>房主初始词库（每行一个词，创建时同步到房间）</label>
+          <textarea id="wordsInput" placeholder="苹果\n香蕉\n太阳\n月亮"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section id="game" class="grid hide" style="margin-top:16px">
+      <div class="panel">
+        <div class="hd">
+          <b>对局区</b>
+          <div class="row">
+            <button class="btn" id="pauseBtn">暂停时间</button>
+            <button class="btn" id="clearBtn">清空画布</button>
+            <button class="btn primary" id="startBtn">开始比赛</button>
+            <button class="btn bad" id="leaveBtn">离开房间</button>
+          </div>
+        </div>
+        <div class="bd">
+          <div class="stats">
+            <div class="stat"><span>回合</span><b id="roundView">1 / 5</b></div>
+            <div class="stat"><span>倒计时</span><b id="timeView">60</b></div>
+            <div class="stat"><span>画图者</span><b id="drawerView">--</b></div>
+            <div class="stat"><span>状态</span><b id="stateView">等待开始</b></div>
+          </div>
+
+          <div class="sep"></div>
+
+          <div class="wordBox">
+            <div>
+              <div class="small">当前词语</div>
+              <div id="wordView" class="word hiddenWord">等待开始</div>
+            </div>
+            <div class="small" id="roundHint">轮到画图者时，只有画图者能看到词语</div>
+          </div>
+
+          <div style="height:12px"></div>
+          <div class="boardWrap">
+            <canvas id="board" width="900" height="560"></canvas>
+            <div class="boardTip">画图者按住鼠标/手指作画，猜词者只看画面和时间</div>
+          </div>
+
+          <div style="height:12px"></div>
+          <div class="row">
+            <button class="btn" id="drawBtn">画笔</button>
+            <button class="btn" id="eraserBtn">橡皮</button>
+            <button class="btn" id="resetDrawBtn">擦除重画</button>
+            <div class="field" style="min-width:180px;flex:1"><label>颜色</label><input type="color" id="colorInput" value="#111827"></div>
+            <div class="field" style="min-width:220px;flex:1"><label>粗细</label><input id="sizeInput" type="range" min="1" max="24" value="4"></div>
+          </div>
+
+          <div style="height:12px"></div>
+          <div id="guessArea" class="row">
+            <div class="field" style="flex:1"><label>猜词</label><input id="guessInput" placeholder="输入答案，回车提交"></div>
+            <button class="btn primary" id="guessBtn">提交</button>
+          </div>
+          <div id="message" class="msg">先创建或加入房间，然后等房主开始比赛。</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="hd"><b>房间信息</b><span class="small">房主可管理设置</span></div>
+        <div class="bd">
+          <div class="list" id="playersList"></div>
+          <div class="sep"></div>
+          <div class="field"><label>房间密码</label><input id="roomPasswordInput" placeholder="修改房间密码"></div>
+          <div style="height:10px"></div>
+          <div class="row">
+            <div class="field" style="flex:1;min-width:120px"><label>总轮数</label><input id="roomRoundsInput" type="number" min="5" max="10" value="5"></div>
+            <div class="field" style="flex:1;min-width:120px"><label>每轮秒数</label><input id="roomSecondsInput" type="number" min="20" max="180" value="60"></div>
+          </div>
+          <div style="height:10px"></div>
+          <div class="field">
+            <label>词库（房主可编辑）</label>
+            <textarea id="roomWordsInput" placeholder="每行一个词"></textarea>
+          </div>
+          <div style="height:10px"></div>
+          <div class="row">
+            <button class="btn good" id="saveSettingsBtn">保存房间设置</button>
+          </div>
+          <div class="sep"></div>
+          <div class="small">提示：只有房主能开始比赛和修改房间设置。每轮结束后，系统会自动轮换画图者。</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const DEFAULT_WORDS = ['苹果','香蕉','太阳','月亮','星星','房子','树木','汽车','飞机','小猫','小狗','雨伞','眼镜','手机','电脑','蛋糕','西瓜','熊猫','蝴蝶','火箭','足球','钢琴','恐龙','长城','彩虹','爱心','雪花','幽灵','咖啡','冰淇淋'];
+    const state = {
+      me: null,
+      room: null,
+      currentWord: '',
+      tool: 'draw',
+      drawing: false,
+      last: null,
+      started: false,
+      paused: false,
+      connected: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      lobby: $('lobby'), game: $('game'), connState: $('connState'), roleState: $('roleState'), roomState: $('roomState'),
+      nameInput: $('nameInput'), codeInput: $('codeInput'), passwordInput: $('passwordInput'), roundsInput: $('roundsInput'), secondsInput: $('secondsInput'),
+      wordsInput: $('wordsInput'), createBtn: $('createBtn'), joinBtn: $('joinBtn'),
+      pauseBtn: $('pauseBtn'), clearBtn: $('clearBtn'), startBtn: $('startBtn'), leaveBtn: $('leaveBtn'),
+      roundView: $('roundView'), timeView: $('timeView'), drawerView: $('drawerView'), stateView: $('stateView'), wordView: $('wordView'), roundHint: $('roundHint'),
+      board: $('board'), drawBtn: $('drawBtn'), eraserBtn: $('eraserBtn'), resetDrawBtn: $('resetDrawBtn'), colorInput: $('colorInput'), sizeInput: $('sizeInput'),
+      guessArea: $('guessArea'), guessInput: $('guessInput'), guessBtn: $('guessBtn'), message: $('message'),
+      playersList: $('playersList'), roomPasswordInput: $('roomPasswordInput'), roomRoundsInput: $('roomRoundsInput'), roomSecondsInput: $('roomSecondsInput'), roomWordsInput: $('roomWordsInput'), saveSettingsBtn: $('saveSettingsBtn'),
+    };
+
+    const ctx = els.board.getContext('2d');
+    const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+    function setMessage(text, type='') {
+      els.message.textContent = text;
+      els.message.className = 'msg' + (type ? ' ' + type : '');
+    }
+
+    function normalize(v) { return String(v ?? '').trim(); }
+
+    function role() {
+      if (!state.room || !state.me) return '未进入';
+      if (state.room.ownerId === state.me.id) return '房主';
+      return isDrawer() ? '画图者' : '猜词者';
+    }
+
+    function isOwner() { return !!(state.room && state.me && state.room.ownerId === state.me.id); }
+    function isDrawer() { return !!(state.room && state.me && state.room.activeDrawerId === state.me.id); }
+    function isHostTurn() { return isDrawer(); }
+
+    function wordsFromTextarea(text) {
+      return text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderRoom() {
+      if (!state.room) return;
+      els.connState.textContent = state.connected ? '已连接' : '断开';
+      els.roomState.textContent = state.room.code || '--';
+      els.roleState.textContent = role();
+      els.roundView.textContent = `${state.room.round} / ${state.room.roundsTotal}`;
+      els.timeView.textContent = state.room.timeLeft;
+      els.drawerView.textContent = state.room.players.find(p => p.id === state.room.activeDrawerId)?.name || '--';
+      els.stateView.textContent = state.room.finished ? '已结束' : (state.room.started ? (state.room.paused ? '已暂停' : '进行中') : '等待开始');
+      els.pauseBtn.textContent = state.room.paused ? '继续时间' : '暂停时间';
+      els.pauseBtn.disabled = !isDrawer() && !isOwner();
+      els.startBtn.disabled = !(isOwner() && state.room.players.length === 2 && !state.room.started);
+      els.roomPasswordInput.value = els.roomPasswordInput.value || '';
+      els.roomRoundsInput.value = state.room.roundsTotal;
+      els.roomSecondsInput.value = state.room.roundSeconds;
+      renderPlayers();
+      updateWordView();
+      updatePanels();
+    }
+
+    function renderPlayers() {
+      if (!state.room) return;
+      els.playersList.innerHTML = state.room.players.map(p => {
+        const tags = [];
+        if (p.id === state.room.ownerId) tags.push('<span class="owner">房主</span>');
+        if (p.id === state.room.activeDrawerId) tags.push('<span class="drawer">画图者</span>');
+        return `<div class="player"><div><div class="name">${escapeHtml(p.name)}</div><div class="tag">${tags.join(' · ') || '玩家'}</div></div><b>${p.score} 分</b></div>`;
+      }).join('');
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"]+/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));
+    }
+
+    function updatePanels() {
+      const drawer = isDrawer();
+      els.guessArea.classList.toggle('hide', drawer || !state.room?.started);
+      els.roomPasswordInput.disabled = !isOwner();
+      els.roomRoundsInput.disabled = !isOwner();
+      els.roomSecondsInput.disabled = !isOwner();
+      els.roomWordsInput.disabled = !isOwner();
+      els.saveSettingsBtn.disabled = !isOwner();
+      els.roomPasswordInput.placeholder = isOwner() ? '修改房间密码' : '只有房主能修改';
+      els.roomWordsInput.style.display = isOwner() ? 'block' : 'none';
+      els.saveSettingsBtn.classList.toggle('hide', !isOwner());
+      els.wordView.textContent = drawer ? (state.currentWord || '等待抽词') : '■■■■■■';
+      els.wordView.classList.toggle('hiddenWord', !drawer);
+      els.roundHint.textContent = drawer ? '你现在是画图者，可看到词语并作画。' : '你现在是猜词者，只能看见画面，不能看词。';
+      els.roomWordsInput.parentElement.style.display = isOwner() ? 'grid' : 'none';
+      els.roomPasswordInput.value = isOwner() ? (els.roomPasswordInput.value || '') : '******';
+    }
+
+    function resizeBoard() {
+      const rect = els.board.getBoundingClientRect();
+      els.board.width = Math.max(1, Math.round(rect.width * DPR));
+      els.board.height = Math.max(1, Math.round(rect.height * DPR));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      clearBoard();
+    }
+
+    function clearBoard() {
+      const w = els.board.width / DPR;
+      const h = els.board.height / DPR;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(15,23,42,.05)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    }
+
+    function drawLine(from, to, color, size, erase=false) {
+      ctx.save();
+      ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function getPoint(ev) {
+      const rect = els.board.getBoundingClientRect();
+      return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    }
+
+    function startLocalDraw(ev) {
+      if (!isDrawer() || !state.room?.started) return;
+      els.board.setPointerCapture(ev.pointerId);
+      state.drawing = true;
+      state.last = getPoint(ev);
+    }
+
+    function moveLocalDraw(ev) {
+      if (!state.drawing || !isDrawer() || !state.room?.started) return;
+      const pt = getPoint(ev);
+      const payload = {
+        from: state.last,
+        to: pt,
+        color: els.colorInput.value,
+        size: Number(els.sizeInput.value),
+        erase: state.tool === 'eraser',
+      };
+      drawLine(payload.from, payload.to, payload.color, payload.size, payload.erase);
+      socket.emit('game:stroke', payload);
+      state.last = pt;
+    }
+
+    function endLocalDraw() { state.drawing = false; state.last = null; }
+
+    function createRoom() {
+      socket.emit('room:create', {
+        name: normalize(els.nameInput.value) || '房主',
+        code: normalize(els.codeInput.value),
+        password: normalize(els.passwordInput.value),
+        roundsTotal: Number(els.roundsInput.value) || 5,
+        roundSeconds: Number(els.secondsInput.value) || 60,
+        words: wordsFromTextarea(els.wordsInput.value),
+      });
+    }
+
+    function joinRoom() {
+      socket.emit('room:join', {
+        name: normalize(els.nameInput.value) || '玩家',
+        code: normalize(els.codeInput.value),
+        password: normalize(els.passwordInput.value),
+      });
+    }
+
+    socket.on('connect', () => {
+      state.connected = true;
+      els.connState.textContent = '已连接';
+      setMessage('已连接到房间服务器。', 'good');
+    });
+
+    socket.on('disconnect', () => {
+      state.connected = false;
+      els.connState.textContent = '断开';
+      setMessage('连接已断开，请刷新或重新连接。', 'bad');
+    });
+
+    socket.on('room:error', ({ message }) => setMessage(message, 'bad'));
+    socket.on('room:notice', ({ message }) => setMessage(message, 'warn'));
+    socket.on('room:closed', ({ message }) => {
+      setMessage(message || '房间已关闭。', 'bad');
+      state.room = null;
+      state.currentWord = '';
+      els.game.classList.add('hide');
+      els.lobby.classList.remove('hide');
+      els.connState.textContent = '已断开';
+      els.roleState.textContent = '未进入';
+      els.roomState.textContent = '--';
+    });
+
+    socket.on('room:joined', ({ me, room }) => {
+      state.me = me;
+      state.room = room;
+      els.lobby.classList.add('hide');
+      els.game.classList.remove('hide');
+      if (isOwner()) {
+        els.roomWordsInput.value = els.wordsInput.value || DEFAULT_WORDS.join('\n');
+        els.roomPasswordInput.value = normalize(els.passwordInput.value);
+      }
+      resizeBoard();
+      renderRoom();
+      setMessage(isOwner() ? '你是房主，可以先检查房间设置，然后开始比赛。' : '已加入房间，等待房主开始比赛。', 'good');
+    });
+
+    socket.on('room:state', (room) => {
+      state.room = room;
+      renderRoom();
+    });
+
+    socket.on('round:start', ({ round, roundsTotal, roundSeconds, timeLeft, activeDrawerId, paused }) => {
+      if (!state.room) return;
+      state.room.round = round;
+      state.room.roundsTotal = roundsTotal;
+      state.room.roundSeconds = roundSeconds;
+      state.room.timeLeft = timeLeft;
+      state.room.activeDrawerId = activeDrawerId;
+      state.room.paused = paused;
+      state.room.started = true;
+      state.room.finished = false;
+      state.currentWord = '';
+      clearBoard();
+      renderRoom();
+      setMessage(`第 ${round} 轮开始。`, 'good');
+    });
+
+    socket.on('round:word', ({ word }) => {
+      state.currentWord = word;
+      updateWordView();
+    });
+
+    socket.on('round:tick', ({ timeLeft }) => {
+      if (!state.room) return;
+      state.room.timeLeft = timeLeft;
+      renderRoom();
+    });
+
+    socket.on('round:paused', ({ paused }) => {
+      if (!state.room) return;
+      state.room.paused = paused;
+      renderRoom();
+      setMessage(paused ? '时间已暂停。' : '时间继续。', 'warn');
+    });
+
+    socket.on('round:end', ({ reason, word, round }) => {
+      setMessage(reason === 'solved' ? `第 ${round} 轮已结束，答案是：${word}` : `第 ${round} 轮时间到，答案是：${word}`, reason === 'solved' ? 'good' : 'warn');
+    });
+
+    socket.on('match:end', ({ winnerName, scores }) => {
+      if (!state.room) return;
+      state.room.finished = true;
+      state.room.started = false;
+      renderRoom();
+      const summary = scores.map(p => `${p.name}: ${p.score}`).join(' / ');
+      setMessage(`比赛结束，获胜者：${winnerName || '平局'}。${summary}`, 'good');
+    });
+
+    socket.on('game:stroke', (payload) => {
+      drawLine(payload.from, payload.to, payload.color, payload.size, payload.erase);
+    });
+
+    socket.on('game:clear', () => clearBoard());
+
+    socket.on('game:solved', ({ byName, word }) => {
+      setMessage(`${byName} 猜对了「${word}」！`, 'good');
+      state.currentWord = '';
+      updateWordView();
+    });
+
+    function updateWordView() {
+      if (!state.room) return;
+      const drawer = isDrawer();
+      els.wordView.textContent = drawer ? (state.currentWord || '等待抽词') : '■■■■■■';
+      els.wordView.classList.toggle('hiddenWord', !drawer);
+    }
+
+    els.createBtn.addEventListener('click', createRoom);
+    els.joinBtn.addEventListener('click', joinRoom);
+    els.startBtn.addEventListener('click', () => socket.emit('game:start'));
+    els.pauseBtn.addEventListener('click', () => socket.emit('game:pause'));
+    els.clearBtn.addEventListener('click', () => socket.emit('game:clear'));
+    els.leaveBtn.addEventListener('click', () => location.reload());
+    els.drawBtn.addEventListener('click', () => state.tool = 'draw');
+    els.eraserBtn.addEventListener('click', () => state.tool = 'eraser');
+    els.resetDrawBtn.addEventListener('click', () => {
+      clearBoard();
+      socket.emit('game:clear');
+    });
+    els.guessBtn.addEventListener('click', () => {
+      socket.emit('game:guess', { guess: normalize(els.guessInput.value) });
+      els.guessInput.value = '';
+    });
+    els.guessInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        socket.emit('game:guess', { guess: normalize(els.guessInput.value) });
+        els.guessInput.value = '';
+      }
+    });
+    els.saveSettingsBtn.addEventListener('click', () => {
+      socket.emit('room:update-settings', {
+        password: normalize(els.roomPasswordInput.value),
+        roundsTotal: Number(els.roomRoundsInput.value) || 5,
+        roundSeconds: Number(els.roomSecondsInput.value) || 60,
+        words: wordsFromTextarea(els.roomWordsInput.value),
+      });
+      setMessage('房间设置已保存。', 'good');
+    });
+
+    els.board.addEventListener('pointerdown', startLocalDraw);
+    els.board.addEventListener('pointermove', moveLocalDraw);
+    els.board.addEventListener('pointerup', endLocalDraw);
+    els.board.addEventListener('pointercancel', endLocalDraw);
+    els.board.addEventListener('pointerleave', endLocalDraw);
+    window.addEventListener('resize', resizeBoard);
+
+    els.connState.textContent = '连接中';
+    clearBoard();
+    setMessage('正在连接服务器...');
+  </script>
+</body>
+</html>
+
